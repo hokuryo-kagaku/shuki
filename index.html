@@ -90,6 +90,7 @@
         transition:transform .1s, opacity .1s;}
   .tile.sel{outline:3px solid var(--accent); transform:translateY(-3px);}
   .tile.lifted{opacity:.25;}
+  .tile.used{visibility:hidden; pointer-events:none;} /* はめたタイルは場所だけ残し、ほかのタイルが詰まらないようにする */
   .tile.miss{animation:shake .35s; background:#ffe5e5; color:var(--ng);}
   .ghost{position:fixed; z-index:50; width:58px; height:58px; border-radius:12px; background:#fff; pointer-events:none;
          display:flex; align-items:center; justify-content:center; font-family:"Helvetica Neue",Arial,sans-serif; font-weight:800; font-size:26px;
@@ -298,7 +299,7 @@ function buildTray(){
 // ===== ドラッグ（指より上にタイルを浮かせ、その真下のマスに置く） =====
 const LIFT = 48; // 指から何px上にタイルを表示するか
 function startDrag(ev, tile, z){
-  if(!playing) return;
+  if(!playing || tile.classList.contains("used")) return;
   ev.preventDefault();
   drag = {tile, z, id:ev.pointerId, sx:ev.clientX, sy:ev.clientY, moved:false, ghost:null, target:null};
 }
@@ -366,7 +367,7 @@ function tryPlace(z, cell, tile){
     cell.classList.remove("hint", "miss", "target");
     fillCell(cell, e);
     cell.classList.remove("pop"); void cell.offsetWidth; cell.classList.add("pop");
-    tile.remove();
+    tile.classList.add("used");
     placed++;
     $("left").textContent = 20 - placed;
     if(placed === 20) finish();
