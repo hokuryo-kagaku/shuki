@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f6f4ef">
+<title>周期表パズル</title>
+<style>
+  :root{
+    --bg:#f6f4ef; --card:#ffffff; --text:#26303f; --sub:#6b7385; --line:#e4e0d6;
+    /* 教科書の周期表の色 */
+    --metal:#c9d1ee; --metalB:#9ea9d8; --non:#f8e396; --nonB:#d9bd55;
+    --brown:#b5653a; --blue:#1f5aa6;
+    --ok:#22a06b; --ng:#e5484d; --accent:#ffb627; --accentD:#d98f12;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  [hidden]{display:none !important;}
+  html,body{margin:0; height:100%;}
+  body{background:var(--bg); color:var(--text);
+       font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+       touch-action:manipulation; user-select:none; -webkit-user-select:none; overscroll-behavior:none;}
+  .app{max-width:440px; margin:0 auto; min-height:100%; display:flex; flex-direction:column;
+       padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 16px);}
+  .screen{display:none; flex:1; flex-direction:column;}
+  .screen.on{display:flex;}
+  .num{font-variant-numeric:tabular-nums;}
+  .sym-font{font-family:"Helvetica Neue",Arial,sans-serif;}
+
+  /* ===== タイトル ===== */
+  .menu-link{align-self:flex-start; color:var(--sub); font-size:14px; text-decoration:none; padding:6px 2px;}
+  .title-wrap{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; text-align:center;}
+  .logo{display:grid; grid-template-columns:repeat(4,46px); gap:5px;}
+  .logo span{aspect-ratio:1; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:18px;
+             font-family:"Helvetica Neue",Arial,sans-serif; border:1.5px solid; position:relative;}
+  .logo .m{background:var(--metal); border-color:var(--metalB);}
+  .logo .n{background:var(--non); border-color:var(--nonB);}
+  .logo .e{border:1.5px dashed #c9cfdb; background:#fff;}
+  h1{margin:0; font-size:34px; font-weight:800; letter-spacing:.08em;}
+  .catch{margin:-12px 0 0; color:var(--sub); font-size:15px;}
+  .info{background:var(--card); border-radius:16px; padding:14px 18px; font-size:15px; line-height:1.8; box-shadow:0 2px 8px rgba(60,50,20,.08);}
+  .info b{color:var(--brown);} .info .ng{color:var(--ng); font-weight:700;}
+  .best-lbl{color:var(--sub); font-size:13px; letter-spacing:.2em;}
+  .best-val{font-size:28px; font-weight:800; margin-top:2px;}
+  .start{border:none; border-radius:40px; padding:18px 64px; cursor:pointer; color:#fff; font-size:24px; font-weight:800; letter-spacing:.1em;
+         background:linear-gradient(180deg,#ffcb52,var(--accent)); box-shadow:0 6px 0 var(--accentD);}
+  .start:active{transform:translateY(5px); box-shadow:0 1px 0 var(--accentD);}
+
+  /* ===== ゲーム ===== */
+  .topbar{display:flex; align-items:center; justify-content:space-between; height:40px;}
+  .quit{border:none; background:var(--card); color:var(--sub); border-radius:20px; padding:8px 14px; font-size:14px; font-weight:700;
+        cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.08);}
+  .stat{font-size:14px; color:var(--sub);}
+  .stat b{color:var(--text); font-size:18px;}
+  .timer{text-align:center; font-size:40px; font-weight:800; margin:2px 0 6px;}
+  .timer small{font-size:18px; color:var(--sub); margin-left:2px;}
+
+  /* 周期表（1・2族と13〜18族の8列。3〜12族は省略） */
+  .board{display:grid; grid-template-columns:16px repeat(2,1fr) 6px repeat(6,1fr); gap:3px;
+         background:var(--card); border-radius:14px; padding:8px 6px 8px 4px; box-shadow:0 2px 8px rgba(60,50,20,.08);}
+  .gh{grid-row:1; font-size:10px; font-weight:800; color:var(--brown); text-align:center; border-bottom:3px solid var(--brown); line-height:1.3;}
+  .ph{grid-column:1; background:var(--blue); color:#fff; font-size:10px; font-weight:800; border-radius:3px;
+      display:flex; align-items:center; justify-content:center;}
+  .cell{aspect-ratio:1; border-radius:6px; border:1.5px dashed #c9cfdb; background:#fafbfd; position:relative;
+        display:flex; align-items:center; justify-content:center; transition:transform .1s;}
+  .cell .no{position:absolute; top:1px; left:3px; font-size:9px; color:#9aa2b3; font-family:"Helvetica Neue",Arial,sans-serif;}
+  .cell .sym{font-family:"Helvetica Neue",Arial,sans-serif; font-weight:800; font-size:clamp(13px,4.4vw,18px); color:#1d2433; margin-top:3px;}
+  .cell.placed{border-style:solid;}
+  .cell.placed .no{color:#4b5568;}
+  .cell.metal{background:var(--metal); border-color:var(--metalB);}
+  .cell.nonmetal{background:var(--non); border-color:var(--nonB);}
+  .tri{position:absolute; right:-1px; bottom:-1px; width:0; height:0; border-left:10px solid transparent; border-bottom:10px solid var(--fc);
+       border-bottom-right-radius:5px;}
+  .f-alk{--fc:#e0352b;} .f-ae{--fc:#f08a1c;} .f-hal{--fc:#3aa635;} .f-nob{--fc:#3a9ad9;}
+  .cell.target{border:2px solid var(--accent); background:#fff4d6; transform:scale(1.1); z-index:2;}
+  .cell.sel-ok{border-color:var(--accent);}
+  .cell.miss{animation:shake .35s; border:2px solid var(--ng); background:#ffe5e5;}
+  .cell.hint{border:2px solid var(--ok); animation:glow 1s ease-in-out infinite;}
+  .cell.pop{animation:pop .35s;}
+  .show-gas .cell.gas::before{content:"気"; position:absolute; top:1px; right:2px; font-size:9px; font-weight:800; color:#2d6cb5;}
+  .note{font-size:11px; color:var(--sub); text-align:right; margin-top:4px;}
+  @keyframes shake{0%,100%{translate:0;}25%{translate:-5px;}50%{translate:5px;}75%{translate:-3px;}}
+  @keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(34,160,107,.6);}50%{box-shadow:0 0 0 6px rgba(34,160,107,0);}}
+  @keyframes pop{0%{transform:scale(.6);}60%{transform:scale(1.15);}100%{transform:scale(1);}}
+
+  /* タイルの箱 */
+  .tray-lbl{font-size:13px; color:var(--sub); margin:12px 2px 6px; display:flex; justify-content:space-between;}
+  .tray{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; background:rgba(60,50,20,.05); border-radius:14px; padding:10px; min-height:70px;}
+  .tile{border:none; border-radius:10px; background:#fff; color:var(--text); aspect-ratio:1.2; cursor:grab; touch-action:none;
+        font-family:"Helvetica Neue",Arial,sans-serif; font-weight:800; font-size:21px; box-shadow:0 3px 0 #d8d4ca, 0 1px 4px rgba(0,0,0,.08);
+        transition:transform .1s, opacity .1s;}
+  .tile.sel{outline:3px solid var(--accent); transform:translateY(-3px);}
+  .tile.lifted{opacity:.25;}
+  .tile.miss{animation:shake .35s; background:#ffe5e5; color:var(--ng);}
+  .ghost{position:fixed; z-index:50; width:58px; height:58px; border-radius:12px; background:#fff; pointer-events:none;
+         display:flex; align-items:center; justify-content:center; font-family:"Helvetica Neue",Arial,sans-serif; font-weight:800; font-size:26px;
+         border:2px solid var(--accent); box-shadow:0 12px 24px rgba(0,0,0,.28); transform:rotate(-4deg) scale(1.05);}
+  .pen{position:fixed; left:50%; top:22%; transform:translateX(-50%); color:var(--ng); font-size:30px; font-weight:800; pointer-events:none; opacity:0; z-index:40;}
+  .pen.show{animation:penUp .8s ease-out;}
+  @keyframes penUp{0%{opacity:1; transform:translate(-50%,10px);}100%{opacity:0; transform:translate(-50%,-30px);}}
+
+  /* カウントダウン・確認 */
+  .count{position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:30;
+         background:rgba(246,244,239,.8); font-size:130px; font-weight:800; color:var(--accentD);}
+  .count.on{display:flex;}
+  .count span{animation:zoom .7s ease-out;}
+  @keyframes zoom{0%{transform:scale(1.8); opacity:0;}30%{opacity:1;}100%{transform:scale(1);}}
+  .modal{position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:60; background:rgba(40,30,10,.35); padding:16px;}
+  .modal.on{display:flex;}
+  .dialog{background:#fff; border-radius:22px; padding:24px 20px 20px; width:100%; max-width:320px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.2);}
+  .dialog p{margin:0 0 6px; font-size:18px; font-weight:800;}
+  .dialog .note2{font-size:13px; color:var(--sub); margin-bottom:18px;}
+  .dialog .row{display:flex; gap:10px;}
+  .dialog button{flex:1; border:none; border-radius:14px; padding:13px 0; font-size:16px; font-weight:700; cursor:pointer;}
+  .yes{background:var(--ng); color:#fff;} .no{background:#f1ece4; color:var(--text);}
+
+  /* ===== 結果 ===== */
+  .res-wrap{flex:1; display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center; padding-top:6px;}
+  .clear{font-size:28px; font-weight:800; letter-spacing:.15em; color:var(--ok);}
+  .res-time{font-size:56px; font-weight:800; line-height:1;}
+  .res-time small{font-size:22px; color:var(--sub);}
+  .res-sub{color:var(--sub); font-size:15px;}
+  .stars{height:46px;}
+  .stars span{display:inline-block; font-size:40px; margin:0 3px; color:#e4dccb; transform:scale(0); animation:starPop .45s cubic-bezier(.2,1.8,.4,1) forwards;}
+  .stars span:nth-child(1){animation-delay:.2s;} .stars span:nth-child(2){animation-delay:.45s;} .stars span:nth-child(3){animation-delay:.7s;}
+  .stars span.on{color:var(--accent); text-shadow:0 0 12px rgba(255,182,39,.6), 0 3px 0 var(--accentD);}
+  @keyframes starPop{0%{transform:scale(0) rotate(-90deg);}100%{transform:scale(1) rotate(0);}}
+  .newbest{color:var(--ng); font-size:20px; font-weight:800; animation:pop .6s;}
+  .res-board{width:100%;}
+  .legend{width:100%; background:var(--card); border-radius:14px; padding:10px 12px; font-size:13px; text-align:left;
+          display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; box-shadow:0 2px 8px rgba(60,50,20,.08);}
+  .legend span{display:flex; align-items:center; gap:6px;}
+  .sw{width:16px; height:16px; border-radius:4px; border:1.5px solid; flex-shrink:0; position:relative;}
+  .sw.m{background:var(--metal); border-color:var(--metalB);} .sw.n{background:var(--non); border-color:var(--nonB);}
+  .sw.t{border:none; width:0; height:0; border-left:12px solid transparent; border-bottom:12px solid var(--fc); border-radius:0;}
+  .sw.g{border:none; color:#2d6cb5; font-weight:800; font-size:12px; width:auto; height:auto;}
+  .btns{display:flex; gap:10px; width:100%; margin-top:4px;}
+  .btn{flex:1; border:none; border-radius:16px; padding:15px 0; font-size:18px; font-weight:800; cursor:pointer;}
+  .btn.main{background:var(--accent); color:#fff; box-shadow:0 5px 0 var(--accentD);}
+  .btn.main:active{transform:translateY(4px); box-shadow:0 1px 0 var(--accentD);}
+  .btn.sub{background:#fff; color:var(--text); box-shadow:0 2px 8px rgba(60,50,20,.12);}
+  .confetti{position:fixed; inset:0; pointer-events:none; z-index:45; overflow:hidden;}
+  .confetti i{position:absolute; top:-20px; width:9px; height:14px; border-radius:2px; animation:fall linear forwards;}
+  @keyframes fall{to{transform:translate(var(--dx), 110vh) rotate(var(--r));}}
+  @media (prefers-reduced-motion: reduce){ .confetti{display:none !important;} }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- タイトル -->
+  <section class="screen on" id="start">
+    <a class="menu-link" href="../">← メニューへ</a>
+    <div class="title-wrap">
+      <div class="logo" aria-hidden="true">
+        <span class="n">H</span><span class="e"></span><span class="e"></span><span class="n">He</span>
+        <span class="m">Li</span><span class="m">Be</span><span class="n">B</span><span class="n">C</span>
+      </div>
+      <h1>周期表パズル</h1>
+      <p class="catch">元素記号を周期表にはめよう！</p>
+      <div class="info">タイルを<b>正しいマスまでドラッグ</b>しよう。<br>（タイル → マスの順にタップでも置けます）<br>まちがえると <span class="ng">＋3秒</span></div>
+      <div id="bestBox" hidden>
+        <div class="best-lbl">BEST</div>
+        <div class="best-val num" id="bestStart"></div>
+      </div>
+      <button class="start" id="startBtn">スタート</button>
+    </div>
+  </section>
+
+  <!-- ゲーム -->
+  <section class="screen" id="game">
+    <div class="topbar">
+      <button class="quit" id="quitBtn">✕ やめる</button>
+      <div class="stat">ミス <b class="num" id="miss">0</b></div>
+    </div>
+    <div class="timer num"><span id="time">0.0</span><small>秒</small></div>
+    <div class="board" id="board"></div>
+    <div class="note">※ 3〜12族は省略</div>
+    <div class="tray-lbl"><span>タイル</span><span>のこり <b class="num" id="left">20</b> 個</span></div>
+    <div class="tray" id="tray"></div>
+  </section>
+
+  <!-- 結果 -->
+  <section class="screen" id="result">
+    <div class="res-wrap">
+      <div class="clear">完成！</div>
+      <div class="stars" id="stars"></div>
+      <div class="res-time num"><span id="rTime"></span><small> 秒</small></div>
+      <div class="res-sub" id="rDetail"></div>
+      <div class="newbest" id="rNew" hidden>★ 自己ベスト更新！ ★</div>
+      <div class="res-sub" id="rBest"></div>
+      <div class="board res-board show-gas" id="resBoard"></div>
+      <div class="legend">
+        <span><i class="sw m"></i>金属元素</span>
+        <span><i class="sw n"></i>非金属元素</span>
+        <span><i class="sw t" style="--fc:#e0352b"></i>アルカリ金属</span>
+        <span><i class="sw t" style="--fc:#f08a1c"></i>アルカリ土類金属</span>
+        <span><i class="sw t" style="--fc:#3aa635"></i>ハロゲン</span>
+        <span><i class="sw t" style="--fc:#3a9ad9"></i>貴ガス（希ガス）</span>
+        <span style="grid-column:1 / -1"><i class="sw g">気</i>常温（20℃）で気体の単体</span>
+      </div>
+      <div class="btns">
+        <button class="btn sub" id="topBtn">タイトルへ</button>
+        <button class="btn main" id="retryBtn">もう一度</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="pen" id="pen">＋3秒</div>
+<div class="count" id="count"></div>
+<div class="modal" id="modal">
+  <div class="dialog">
+    <p>パズルをやめますか？</p>
+    <div class="note2">タイトルに戻ります。記録は残りません。</div>
+    <div class="row">
+      <button class="no" id="noBtn">つづける</button>
+      <button class="yes" id="yesBtn">やめる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 元素データ（m＝金属、f＝仲間：alk アルカリ金属／ae アルカリ土類金属／hal ハロゲン／nob 貴ガス、gas＝常温で気体） =====
+const EL = [
+  {z:1,  s:"H",  g:1,  p:1, m:false, gas:true},
+  {z:2,  s:"He", g:18, p:1, m:false, f:"nob", gas:true},
+  {z:3,  s:"Li", g:1,  p:2, m:true,  f:"alk"},
+  {z:4,  s:"Be", g:2,  p:2, m:true,  f:"ae"},
+  {z:5,  s:"B",  g:13, p:2, m:false},
+  {z:6,  s:"C",  g:14, p:2, m:false},
+  {z:7,  s:"N",  g:15, p:2, m:false, gas:true},
+  {z:8,  s:"O",  g:16, p:2, m:false, gas:true},
+  {z:9,  s:"F",  g:17, p:2, m:false, f:"hal", gas:true},
+  {z:10, s:"Ne", g:18, p:2, m:false, f:"nob", gas:true},
+  {z:11, s:"Na", g:1,  p:3, m:true,  f:"alk"},
+  {z:12, s:"Mg", g:2,  p:3, m:true,  f:"ae"},
+  {z:13, s:"Al", g:13, p:3, m:true},
+  {z:14, s:"Si", g:14, p:3, m:false},
+  {z:15, s:"P",  g:15, p:3, m:false},
+  {z:16, s:"S",  g:16, p:3, m:false},
+  {z:17, s:"Cl", g:17, p:3, m:false, f:"hal", gas:true},
+  {z:18, s:"Ar", g:18, p:3, m:false, f:"nob", gas:true},
+  {z:19, s:"K",  g:1,  p:4, m:true,  f:"alk"},
+  {z:20, s:"Ca", g:2,  p:4, m:true,  f:"ae"}
+];
+const GROUPS = [1, 2, 13, 14, 15, 16, 17, 18];
+const PENALTY = 3;          // ミス1回あたりの秒数
+const HINT_AFTER = 2;       // 同じタイルをこの回数まちがえたら正しいマスを光らせる
+const KEY = "shuki-best";
+
+const $ = id => document.getElementById(id);
+// 周期表の列：1列目＝周期の番号、4列目＝省略の区切り
+const gridCol = g => { const c = GROUPS.indexOf(g); return c < 2 ? c + 2 : c + 3; };
+const shuffle = a => { for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+let placed, misses, missPer, t0, timer, countIv, playing = false, selected = null, drag = null;
+
+function getBest(){ try{ const v = parseFloat(localStorage.getItem(KEY)); return isNaN(v) ? null : v; }catch(e){ return null; } }
+function setBest(v){ try{ localStorage.setItem(KEY, String(v)); }catch(e){} }
+function show(id){ document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); window.scrollTo(0, 0); }
+function elapsed(){ return (performance.now() - t0) / 1000 + misses * PENALTY; }
+
+// ===== 周期表をつくる（filled＝最初から全部はめた状態） =====
+function buildBoard(box, filled){
+  box.innerHTML = "";
+  const add = (cls, html, col, row, z) => {
+    const d = document.createElement("div");
+    d.className = cls; d.innerHTML = html;
+    d.style.gridColumn = col; d.style.gridRow = row;
+    if(z) d.dataset.z = z;
+    box.appendChild(d); return d;
+  };
+  GROUPS.forEach(g => add("gh", g, gridCol(g), 1));
+  for(let p = 1; p <= 4; p++) add("ph", p, 1, p + 1);
+  EL.forEach(e => {
+    const c = add("cell" + (e.gas ? " gas" : ""), '<span class="no">' + e.z + '</span>', gridCol(e.g), e.p + 1, e.z);
+    if(filled) fillCell(c, e);
+  });
+}
+function fillCell(c, e){
+  c.classList.add("placed", e.m ? "metal" : "nonmetal");
+  if(e.f) c.classList.add("f-" + e.f);
+  c.innerHTML = '<span class="no">' + e.z + '</span><span class="sym">' + e.s + '</span>' + (e.f ? '<i class="tri"></i>' : '');
+}
+
+// ===== タイルの箱 =====
+function buildTray(){
+  const t = $("tray");
+  t.innerHTML = "";
+  shuffle(EL.slice()).forEach(e => {
+    const b = document.createElement("button");
+    b.className = "tile"; b.textContent = e.s; b.dataset.z = e.z;
+    b.addEventListener("pointerdown", ev => startDrag(ev, b, e.z));
+    t.appendChild(b);
+  });
+}
+
+// ===== ドラッグ（指より上にタイルを浮かせ、その真下のマスに置く） =====
+const LIFT = 48; // 指から何px上にタイルを表示するか
+function startDrag(ev, tile, z){
+  if(!playing) return;
+  ev.preventDefault();
+  drag = {tile, z, id:ev.pointerId, sx:ev.clientX, sy:ev.clientY, moved:false, ghost:null, target:null};
+}
+function cellAt(x, y){
+  const el = document.elementFromPoint(x, y);
+  const c = el && el.closest("#board .cell");
+  return c && !c.classList.contains("placed") ? c : null;
+}
+function setTarget(c){
+  if(drag.target === c) return;
+  if(drag.target) drag.target.classList.remove("target");
+  drag.target = c;
+  if(c) c.classList.add("target");
+}
+document.addEventListener("pointermove", ev => {
+  if(!drag || ev.pointerId !== drag.id) return;
+  ev.preventDefault();
+  if(!drag.moved){
+    if(Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) < 8) return;
+    drag.moved = true;
+    clearSelection();
+    const g = document.createElement("div");
+    g.className = "ghost"; g.textContent = drag.tile.textContent;
+    document.body.appendChild(g);
+    drag.ghost = g;
+    drag.tile.classList.add("lifted");
+  }
+  const x = ev.clientX, y = ev.clientY - LIFT;
+  drag.ghost.style.left = (x - 29) + "px";
+  drag.ghost.style.top = (y - 29) + "px";
+  setTarget(cellAt(x, y));
+}, {passive:false});
+function endDrag(ev){
+  if(!drag || ev.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if(d.moved){
+    d.ghost.remove();
+    d.tile.classList.remove("lifted");
+    if(d.target){ d.target.classList.remove("target"); tryPlace(d.z, d.target, d.tile); }
+  }else{
+    // 動かさずに離した＝タップ：タイルを選ぶ／選び直す
+    if(selected && selected.tile === d.tile) clearSelection();
+    else select(d.tile, d.z);
+  }
+}
+document.addEventListener("pointerup", endDrag);
+document.addEventListener("pointercancel", ev => { if(drag && drag.moved){ drag.ghost.remove(); drag.tile.classList.remove("lifted"); if(drag.target) drag.target.classList.remove("target"); } drag = null; });
+
+// ===== タップで置く（タイル → マス） =====
+function select(tile, z){ clearSelection(); selected = {tile, z}; tile.classList.add("sel"); }
+function clearSelection(){ if(selected) selected.tile.classList.remove("sel"); selected = null; }
+$("board").addEventListener("click", ev => {
+  if(!playing || !selected) return;
+  const c = ev.target.closest(".cell");
+  if(!c || c.classList.contains("placed")) return;
+  const s = selected; clearSelection();
+  tryPlace(s.z, c, s.tile);
+});
+
+// ===== 置いてみる =====
+function tryPlace(z, cell, tile){
+  if(!playing) return;
+  if(+cell.dataset.z === z){
+    const e = EL[z - 1];
+    cell.classList.remove("hint", "miss", "target");
+    fillCell(cell, e);
+    cell.classList.remove("pop"); void cell.offsetWidth; cell.classList.add("pop");
+    tile.remove();
+    placed++;
+    $("left").textContent = 20 - placed;
+    if(placed === 20) finish();
+  }else{
+    misses++;
+    missPer[z] = (missPer[z] || 0) + 1;
+    $("miss").textContent = misses;
+    cell.classList.remove("miss"); void cell.offsetWidth; cell.classList.add("miss");
+    tile.classList.remove("miss"); void tile.offsetWidth; tile.classList.add("miss");
+    setTimeout(() => { cell.classList.remove("miss"); tile.classList.remove("miss"); }, 400);
+    const p = $("pen"); p.classList.remove("show"); void p.offsetWidth; p.classList.add("show");
+    if(navigator.vibrate) navigator.vibrate(80);
+    if(missPer[z] >= HINT_AFTER) document.querySelector('#board .cell[data-z="' + z + '"]').classList.add("hint");
+  }
+}
+
+// ===== 進行 =====
+function stopAll(){
+  playing = false;
+  clearInterval(timer); clearInterval(countIv);
+  $("count").classList.remove("on");
+  clearSelection();
+  if(drag && drag.ghost) drag.ghost.remove();
+  drag = null;
+}
+function startGame(){
+  stopAll(); clearConfetti();
+  placed = 0; misses = 0; missPer = {};
+  $("miss").textContent = "0"; $("time").textContent = "0.0"; $("left").textContent = "20";
+  buildBoard($("board"), false);
+  buildTray();
+  show("game");
+  const c = $("count"); let n = 3;
+  const put = () => c.innerHTML = "<span>" + n + "</span>";
+  put(); c.classList.add("on");
+  countIv = setInterval(() => {
+    n--;
+    if(n > 0){ put(); return; }
+    clearInterval(countIv);
+    c.classList.remove("on");
+    t0 = performance.now(); playing = true;
+    timer = setInterval(() => $("time").textContent = elapsed().toFixed(1), 100);
+  }, 700);
+}
+
+function finish(){
+  const t = elapsed();
+  stopAll();
+  $("time").textContent = t.toFixed(1);
+  const old = getBest();
+  const isNew = old == null || t < old;
+  if(isNew) setBest(t);
+  const nStars = misses === 0 ? 3 : misses <= 2 ? 2 : 1;
+  $("stars").innerHTML = [0,1,2].map(i => '<span class="' + (i < nStars ? "on" : "") + '">★</span>').join("");
+  $("rTime").textContent = t.toFixed(1);
+  $("rDetail").textContent = misses === 0 ? "ノーミス！" : "ミス " + misses + " 回（＋" + misses * PENALTY + " 秒）";
+  $("rNew").hidden = !isNew;
+  $("rBest").textContent = "自己ベスト：" + getBestText();
+  buildBoard($("resBoard"), true);
+  setTimeout(() => {
+    show("result");
+    if(misses === 0){ confetti(120, 2); if(navigator.vibrate) navigator.vibrate([80,60,200]); }
+  }, 600);
+}
+function getBestText(){ const b = getBest(); return b == null ? "まだ記録なし" : b.toFixed(1) + " 秒"; }
+
+// 紙吹雪
+function confetti(n, waves){
+  clearConfetti();
+  const box = document.createElement("div");
+  box.className = "confetti"; box.id = "confetti";
+  const colors = ["#c9d1ee","#f8e396","#e0352b","#f08a1c","#3aa635","#3a9ad9"];
+  for(let i = 0; i < n; i++){
+    const p = document.createElement("i");
+    p.style.left = Math.random() * 100 + "%";
+    p.style.background = colors[i % colors.length];
+    p.style.setProperty("--dx", (Math.random() * 160 - 80) + "px");
+    p.style.setProperty("--r", (Math.random() * 1080 - 540) + "deg");
+    p.style.animationDuration = (2.4 + Math.random() * 2) + "s";
+    p.style.animationDelay = (Math.floor(Math.random() * waves) * 1.2 + Math.random() * .8) + "s";
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  clearTimeout(confetti.t); confetti.t = setTimeout(clearConfetti, waves * 1200 + 5000);
+}
+function clearConfetti(){ const c = $("confetti"); if(c) c.remove(); }
+
+// タイトルの BEST は、一度でも完成させた記録があるときだけ表示する
+function showStartBest(){ const b = getBest(); $("bestBox").hidden = b == null; if(b != null) $("bestStart").textContent = b.toFixed(1) + " 秒"; }
+function toTitle(){ stopAll(); clearConfetti(); showStartBest(); show("start"); }
+
+$("startBtn").addEventListener("click", startGame);
+$("retryBtn").addEventListener("click", startGame);
+$("topBtn").addEventListener("click", toTitle);
+$("quitBtn").addEventListener("click", () => $("modal").classList.add("on"));
+$("noBtn").addEventListener("click", () => $("modal").classList.remove("on"));
+$("yesBtn").addEventListener("click", () => { $("modal").classList.remove("on"); toTitle(); });
+showStartBest();
+</script>
+</body>
+</html>
